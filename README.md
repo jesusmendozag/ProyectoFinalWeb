@@ -24,8 +24,10 @@ Sitio promocional de **Kukin**, una app para Android que te sugiere qué cocinar
 | Inicio | Pantalla de carga interactiva |
 |---|---|
 | ![Inicio de Kukin](docs/capturas/inicio.png) | ![Olla de barro en la pantalla de carga](docs/capturas/pantalla-de-carga.png) |
-| **Demo "Pruébalo aquí"** | **Recetario mexicano** |
-| ![Demo interactiva de recetas](docs/capturas/demo-interactiva.png) | ![Recetario con papel picado](docs/capturas/recetario.png) |
+| **Demo "Pruébalo aquí"** | **Cocina interactiva del recetario** |
+| ![Demo interactiva de recetas](docs/capturas/demo-interactiva.png) | ![Olla de barro con ingredientes y charola](docs/capturas/cocina-interactiva.png) |
+| **Cómo funciona: camino que se dibuja con el scroll** | **Formulario procesado por el servidor** |
+| ![Camino curvo con un chile que lo recorre](docs/capturas/como-funciona.png) | ![Resumen de los datos recibidos](docs/capturas/formulario.png) |
 
 <p align="center"><img src="docs/capturas/movil.png" width="260" alt="Versión móvil"></p>
 
@@ -38,9 +40,16 @@ Sitio promocional de **Kukin**, una app para Android que te sugiere qué cocinar
 - **5 páginas:** Inicio, Funciones, Cómo funciona, Descargar y Contacto (más una página 404).
 - **Pantalla de carga interactiva:** una olla de barro hierve mientras carga la página. Al terminar, el visitante mete los 6 ingredientes con la rueda del mouse, deslizando el dedo, tocando la olla o con el teclado. Al final la olla explota y sube el telón. Se puede saltar.
 - **Celular que cambia de pantalla con el scroll:** alacena → recetas → modo cocina → lista del súper.
-- **Demo "Pruébalo aquí":** eliges lo que tienes en tu cocina y las recetas se reordenan en vivo según el porcentaje de ingredientes que ya tienes. Lo que falta se puede mandar a una mini lista del súper.
+- **Demo "Pruébalo aquí":** eliges lo que tienes en tu cocina y las recetas se reordenan en vivo (con animación Flip) según el porcentaje de ingredientes que ya tienes. Lo que falta se puede mandar a una mini lista del súper.
+- **Cocina interactiva en el recetario:**
+  - arrastras (o tocas) ingredientes y los metes a una olla de barro;
+  - la olla te dice qué receta sale o qué te falta;
+  - al cocinar, la olla explota y el platillo vuela a su lugar en el recetario.
+
+  Los 14 platillos son una colección ("3 de 14 cocinados") que se guarda en el navegador.
+- **"Cómo funciona":** un camino curvo se dibuja mientras haces scroll y un chile 🌶️ lo recorre de paso en paso.
 - **Identidad de la app con acentos mexicanos:** verde albahaca y azul marino como base, más rosa mexicano, azul talavera, olla de barro y papel picado.
-- **Animaciones** con GSAP y Lenis: textos que se arman letra por letra, scroll suave, pista horizontal de funciones, botones magnéticos y transiciones entre páginas. Hay un botón en el pie para **pausarlas**.
+- **Animaciones** con GSAP y Lenis: textos que se arman letra por letra, scroll suave, pista horizontal de funciones con tarjetas que se inclinan según la velocidad del scroll, botones magnéticos y transiciones entre páginas. Hay un botón en el pie para **pausarlas**.
 - **Formulario de contacto que guarda y muestra los datos:**
   - valida en el navegador y en el servidor con las mismas reglas (nombre, correo válido, tema y mensaje de 10 a 1000 caracteres);
   - si hay errores, vuelve a mostrar lo que escribiste con el error de cada campo;
@@ -58,7 +67,8 @@ Sitio promocional de **Kukin**, una app para Android que te sugiere qué cocinar
 | Servidor | [Express](https://expressjs.com/) + [Helmet](https://helmetjs.github.io/) (cabeceras de seguridad) |
 | Vistas | [EJS](https://ejs.co/) con plantillas parciales |
 | Estilos | CSS propio, sin frameworks |
-| Animaciones | [GSAP](https://gsap.com/) (ScrollTrigger y SplitText) + [Lenis](https://lenis.darkroom.engineering/), servidos desde `node_modules`, sin CDN |
+| Animaciones | [GSAP](https://gsap.com/) con ScrollTrigger, SplitText, Flip, Draggable, DrawSVG y MotionPath, más [Lenis](https://lenis.darkroom.engineering/) para el scroll suave. Se sirven desde `node_modules`, sin CDN, y cada página carga solo los plugins que usa. |
+| Datos | Arreglos en el controlador (funciones, recetario, FAQ…) y `data/mensajes.json` para los mensajes del formulario |
 | Tipografía | [Fraunces](https://fonts.google.com/specimen/Fraunces) en títulos y la fuente del sistema en el texto |
 | Publicación | GitHub Pages con GitHub Actions |
 
@@ -105,7 +115,7 @@ GitHub Pages solo sirve archivos estáticos, así que el script [`scripts/build-
 
 El flujo [`.github/workflows/pages.yml`](.github/workflows/pages.yml) construye y publica el sitio automáticamente **cada vez que se hace push a `main`**.
 
-**Activarlo (una sola vez):** en el repositorio, ve a **Settings → Pages → Build and deployment → Source** y elige **GitHub Actions**.
+El sitio ya está publicado en **https://jesusmendozag.github.io/ProyectoFinalWeb/**. Si haces un *fork*, actívalo una vez en **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
 En la versión de GitHub Pages el **formulario de contacto aparece desactivado**, porque no hay servidor que reciba los mensajes. En la versión con Express sí funciona: guarda cada mensaje y los muestra en **/mensajes**.
 
@@ -133,12 +143,14 @@ ProyectoFinalWeb/
 │       ├── models/               # mensajeModel.js: valida, guarda y lista los mensajes de contacto
 │       ├── routes/               # Rutas del sitio
 │       ├── views/                # Páginas EJS
-│       │   └── partials/         # Cabecera, menú, pie, teléfono, pantalla de carga, papel picado…
+│       │   └── partials/         # Cabecera, menú, pie, teléfono, pantalla de carga, olla, papel picado…
 │       └── public/               # CSS, JS e imágenes
+├── .github/workflows/pages.yml   # Publicación automática en GitHub Pages
 ├── docs/capturas/                # Imágenes de este README
 ├── PRODUCT.md                    # Qué es Kukin, para quién es y qué NO afirmar
 ├── DESIGN.md                     # Sistema de diseño: colores, tipografía, componentes y animaciones
-└── ACENTOS-MEXICANOS-APP.md      # Guía para llevar los acentos mexicanos a la app
+├── ACENTOS-MEXICANOS-APP.md      # Guía para llevar los acentos mexicanos a la app
+└── CLAUDE.md                     # Contexto del proyecto para el asistente de IA (Claude Code)
 ```
 
 ---
