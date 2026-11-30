@@ -83,11 +83,11 @@ KukinWeb/
 - Repositorio: `github.com/jesusmendozag/ProyectoFinalWeb`, rama `main`. Haz commit o push **solo cuando Jesús lo pida**.
 - **Nunca subir:** `.env`, `node_modules/`, `KukinWeb/data/*.json`, ni los `package.json` / `package-lock.json` de la **raíz** (son la instalación local de Claude Code). Ya están en `.gitignore`.
 
-## Pendientes (al 29 de noviembre de 2026)
+## Pendientes (actualizado el 29 de noviembre de 2026)
 
 - [x] **Bootstrap: descartado por Jesús** (29 nov 2026). No integrar Bootstrap ni Tailwind; el sitio usa CSS propio.
-- [ ] **Commit pendiente:** formulario con modelo y JSON, página `/mensajes`, arreglo del celular del hero, el 6/6 automático de la pantalla de carga, mejoras con plugins de GSAP, README y este archivo.
-- [ ] **Activar GitHub Pages:** Settings → Pages → Source: GitHub Actions (si no se ha hecho).
+- [x] **Todo subido** a `main` (commit `ffc6085`, 29 nov 2026): formulario con modelo y JSON, `/mensajes`, cocina interactiva, plugins de GSAP, arreglos del hero y la pantalla de carga, README, DESIGN.md y este archivo.
+- [x] **GitHub Pages activo:** https://jesusmendozag.github.io/ProyectoFinalWeb/ se publica solo en cada push a `main`.
 - [ ] **Guion de la exposición** (3 a 5 min, 10 % de la calificación): ofrecido, no hecho.
 - [ ] Reemplazar las pantallas ilustradas por **capturas reales** de la app y el ícono provisional (`img/icono.svg`) por el real cuando Jesús los pase.
 - [ ] Los ingredientes de la demo "Pruébalo aquí" son simplificados. Cambiarlos por las listas reales de la app si Jesús las comparte.
