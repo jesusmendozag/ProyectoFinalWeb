@@ -31,8 +31,6 @@ Sitio promocional de **Kukin**, una app para Android que te sugiere qué cocinar
 
 <p align="center"><img src="docs/capturas/movil.png" width="260" alt="Versión móvil"></p>
 
-> Las pantallas del celular que aparecen en el sitio son **ilustraciones** de la app, hechas en HTML. Se reemplazarán por capturas reales.
-
 ---
 
 ## Qué tiene el sitio
