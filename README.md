@@ -41,6 +41,11 @@ Sitio promocional de **Kukin**, una app para Android que te sugiere qué cocinar
 - **Demo "Pruébalo aquí":** eliges lo que tienes en tu cocina y las recetas se reordenan en vivo según el porcentaje de ingredientes que ya tienes. Lo que falta se puede mandar a una mini lista del súper.
 - **Identidad de la app con acentos mexicanos:** verde albahaca y azul marino como base, más rosa mexicano, azul talavera, olla de barro y papel picado.
 - **Animaciones** con GSAP y Lenis: textos que se arman letra por letra, scroll suave, pista horizontal de funciones, botones magnéticos y transiciones entre páginas. Hay un botón en el pie para **pausarlas**.
+- **Formulario de contacto que guarda y muestra los datos:**
+  - valida en el navegador y en el servidor con las mismas reglas (nombre, correo válido, tema y mensaje de 10 a 1000 caracteres);
+  - si hay errores, vuelve a mostrar lo que escribiste con el error de cada campo;
+  - al enviar, guarda el mensaje en `data/mensajes.json` y te muestra lo que recibió el servidor;
+  - la página **/mensajes** lista todos los mensajes guardados, con el correo oculto en parte por privacidad.
 - **Contenido real:** todo lo que dice el sitio está en la versión 1.4 de la app. No hay precios, reseñas ni funciones inventadas.
 - **Accesible:** letra grande, buen contraste, botones de 44 px o más, navegación con teclado y menú móvil.
 
@@ -102,7 +107,7 @@ El flujo [`.github/workflows/pages.yml`](.github/workflows/pages.yml) construye 
 
 **Activarlo (una sola vez):** en el repositorio, ve a **Settings → Pages → Build and deployment → Source** y elige **GitHub Actions**.
 
-En la versión de GitHub Pages el **formulario de contacto aparece desactivado**, porque no hay servidor que reciba los mensajes. En la versión con Express sí funciona: por ahora imprime los mensajes en la consola del servidor.
+En la versión de GitHub Pages el **formulario de contacto aparece desactivado**, porque no hay servidor que reciba los mensajes. En la versión con Express sí funciona: guarda cada mensaje y los muestra en **/mensajes**.
 
 Para probar la versión estática en tu computadora:
 
@@ -121,9 +126,11 @@ ProyectoFinalWeb/
 ├── KukinWeb/
 │   ├── server.js                 # Servidor Express
 │   ├── scripts/build-static.js   # Genera la versión para GitHub Pages
+│   ├── data/                     # mensajes.json se crea aquí al recibir el primer mensaje (no se sube)
 │   └── src/
 │       ├── config/env.js         # Variables de entorno
-│       ├── controllers/          # Contenido real de la app (funciones, recetas, FAQ…)
+│       ├── controllers/          # Contenido real de la app (funciones, recetas, FAQ…) y lógica de cada página
+│       ├── models/               # mensajeModel.js: valida, guarda y lista los mensajes de contacto
 │       ├── routes/               # Rutas del sitio
 │       ├── views/                # Páginas EJS
 │       │   └── partials/         # Cabecera, menú, pie, teléfono, pantalla de carga, papel picado…

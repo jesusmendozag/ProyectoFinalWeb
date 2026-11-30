@@ -1,4 +1,5 @@
 const config = require('../config/env');
+const mensajeModel = require('../models/mensajeModel');
 
 // ─────────────────────────────────────────────────────────────
 // Contenido real de Kukin v1.4. Si algo no está aquí, la app no lo hace.
@@ -333,25 +334,57 @@ const getDescargar = (req, res) => {
   }));
 };
 
+// Datos comunes de la vista de contacto
+const datosContacto = (extra) => base(Object.assign({
+  title: 'Contacto · Kukin',
+  activePage: 'contacto',
+  temas: mensajeModel.TEMAS,
+  limites: mensajeModel.LIMITES,
+  valores: { nombre: '', correo: '', tema: '', mensaje: '' },
+  errores: {},
+  recibido: null
+}, extra));
+
 const getContacto = (req, res) => {
-  res.render('contacto', base({
-    title: 'Contacto · Kukin',
-    activePage: 'contacto',
-    enviado: req.query.enviado === 'true',
-    error: req.query.error === 'true'
-  }));
+  // Después de enviar, se redirige aquí con ?enviado=<id> para mostrar lo que se recibió
+  let recibido = null;
+  if (req.query.enviado) {
+    const mensaje = mensajeModel.buscarPorId(String(req.query.enviado));
+    if (mensaje) {
+      recibido = Object.assign({}, mensaje, {
+        temaTexto: mensajeModel.textoTema(mensaje.tema),
+        correoOculto: mensajeModel.ocultarCorreo(mensaje.correo)
+      });
+    }
+  }
+  res.render('contacto', datosContacto({ recibido }));
 };
 
 const postContacto = (req, res) => {
-  const nombre = String(req.body.nombre || '').trim();
-  const correo = String(req.body.correo || '').trim();
-  const mensaje = String(req.body.mensaje || '').trim();
-  if (!nombre || !correo || !mensaje || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
-    return res.redirect('/contacto?error=true#formulario');
+  const { valores, errores } = mensajeModel.validar(req.body);
+
+  // Si algo está mal, se vuelve a mostrar el formulario con lo que escribió y el error de cada campo
+  if (Object.keys(errores).length > 0) {
+    return res.status(400).render('contacto', datosContacto({ valores, errores }));
   }
-  // Aquí en el futuro puedes conectar Nodemailer usando las variables SMTP del .env
-  console.log(`Nuevo mensaje de ${nombre} (${correo}): ${mensaje}`);
-  res.redirect('/contacto?enviado=true#formulario');
+
+  const guardado = mensajeModel.crear(valores);
+  console.log(`Nuevo mensaje de ${guardado.nombre} (${guardado.tema}) guardado con id ${guardado.id}`);
+  // Patrón POST → redirección → GET: recargar la página no reenvía el formulario
+  res.redirect('/contacto?enviado=' + guardado.id + '#formulario');
+};
+
+const getMensajes = (req, res) => {
+  const mensajes = mensajeModel.listar().map((m) => Object.assign({}, m, {
+    temaTexto: mensajeModel.textoTema(m.tema),
+    correoOculto: mensajeModel.ocultarCorreo(m.correo),
+    fechaTexto: new Date(m.fecha).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
+  }));
+  res.render('mensajes', base({
+    title: 'Mensajes recibidos · Kukin',
+    activePage: 'mensajes',
+    mensajes
+  }));
 };
 
 module.exports = {
@@ -360,5 +393,6 @@ module.exports = {
   getComoFunciona,
   getDescargar,
   getContacto,
-  postContacto
+  postContacto,
+  getMensajes
 };

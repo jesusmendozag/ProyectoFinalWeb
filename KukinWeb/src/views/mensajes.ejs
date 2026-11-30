@@ -1,0 +1,46 @@
+<%- include('partials/head') %>
+<%- include('partials/navbar') %>
+
+<main id="contenido">
+  <section class="page-head">
+    <div class="container">
+      <h1 class="split-chars">Mensajes recibidos.</h1>
+      <p class="lead">Todo lo que la gente nos ha escrito desde el formulario de contacto, del más reciente al más antiguo.</p>
+    </div>
+  </section>
+
+  <section class="section mensajes-sec" aria-labelledby="mensajes-titulo">
+    <div class="container">
+      <div class="mensajes-head">
+        <h2 id="mensajes-titulo"><%= mensajes.length %> <%= mensajes.length === 1 ? 'mensaje' : 'mensajes' %></h2>
+        <a href="/contacto#formulario" class="btn btn-primary magnet">
+          <svg class="ic" aria-hidden="true"><use href="#i-mas"/></svg> Escribir un mensaje
+        </a>
+      </div>
+
+      <% if (mensajes.length === 0) { %>
+        <div class="mensajes-vacio">
+          <p class="vacio-em" aria-hidden="true">📭</p>
+          <h3>Todavía no hay mensajes</h3>
+          <p>Cuando alguien escriba desde el formulario de contacto, su mensaje aparecerá aquí.</p>
+        </div>
+      <% } else { %>
+        <ul class="mensajes-lista">
+          <% mensajes.forEach(function (m) { %>
+            <li class="mensaje-card tema-<%= m.tema %>">
+              <div class="mensaje-top">
+                <span class="mensaje-tema"><%= m.temaTexto %></span>
+                <time datetime="<%= m.fecha %>"><%= m.fechaTexto %></time>
+              </div>
+              <p class="mensaje-texto"><%= m.mensaje %></p>
+              <p class="mensaje-autor"><b><%= m.nombre %></b> · <%= m.correoOculto %></p>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+      <p class="mensajes-nota">Por privacidad, los correos se muestran ocultos en parte. Los mensajes se guardan en el servidor, en <code>data/mensajes.json</code>.</p>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>

@@ -217,9 +217,46 @@
           <h2 id="recetario-titulo" class="split">Sabor de casa, incluido.</h2>
           <p>Kukin trae su propio recetario mexicano con 14 platillos de diario, con pasos en español y cantidades que se ajustan a tus porciones.</p>
         </div>
+        <!-- Cocina interactiva: se muestra solo con JS y animaciones activas -->
+        <div class="juego" hidden data-recetas="<%= JSON.stringify(demoRecetas.map(function (r) { return { nombre: r.nombre, emoji: r.emoji, ings: r.ings }; })) %>">
+          <div class="juego-olla">
+            <div class="olla-box juego-box" role="button" tabindex="0" aria-label="Olla: suelta aquí los ingredientes">
+              <%- include('partials/olla-svg') %>
+              <div class="olla-splash"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="olla-boom"><% for (var b = 0; b < 18; b++) { %><i></i><% } %></div>
+            </div>
+            <p class="olla-listo juego-platillo" aria-hidden="true"></p>
+            <div class="juego-dentro" aria-label="Ingredientes en la olla"></div>
+          </div>
+          <div class="juego-panel">
+            <h3 class="juego-titulo">Cocina algo, aquí mismo.</h3>
+            <p class="juego-estado" aria-live="polite">Arrastra ingredientes a la olla o tócalos.</p>
+            <div class="juego-charola" role="group" aria-label="Ingredientes">
+              <% demoIngredientes.forEach(function (ing) { %>
+                <button type="button" class="ing-token" data-ing="<%= ing.id %>" data-nombre="<%= ing.nombre %>" data-emoji="<%= ing.emoji %>">
+                  <span aria-hidden="true"><%= ing.emoji %></span><%= ing.nombre %>
+                </button>
+              <% }) %>
+            </div>
+            <div class="juego-acciones">
+              <button type="button" class="btn btn-light js-cocinar" disabled>
+                <span aria-hidden="true">🔥</span> ¡Cocinar!
+              </button>
+              <button type="button" class="btn btn-ghost-light js-vaciar" disabled>Vaciar olla</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="recetario-lista-h">
+          <h3>El recetario</h3>
+          <div class="juego-progreso" hidden>
+            <p><b class="js-cocinados">0</b> de <%= recetario.length %> cocinados</p>
+            <button type="button" class="link-btn link-btn-claro js-reiniciar" hidden>Reiniciar</button>
+          </div>
+        </div>
         <ul class="platos">
           <% recetario.forEach(function (r) { %>
-            <li class="plato"><span aria-hidden="true"><%= r.emoji %></span><%= r.nombre %></li>
+            <li class="plato" data-plato="<%= r.nombre %>"><span aria-hidden="true"><%= r.emoji %></span><%= r.nombre %><b class="plato-check" aria-hidden="true"><svg class="ic"><use href="#i-check"/></svg></b></li>
           <% }) %>
         </ul>
       </div>

@@ -8,6 +8,9 @@
     "dev": "nodemon server.js",
     "build:static": "node scripts/build-static.js"
   },
+  "nodemonConfig": {
+    "ignore": ["data/*", "dist/*"]
+  },
   "dependencies": {
     "dotenv": "^16.4.5",
     "ejs": "^3.1.10",

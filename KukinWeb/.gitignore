@@ -17,3 +17,5 @@ dist/
 coverage/
 *.pem
 *.key
+# Mensajes del formulario (datos personales de quien escribe: no se suben)
+data/*.json

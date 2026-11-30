@@ -435,3 +435,15 @@ The owner asked for the site to read as young, trustworthy, technological and Me
 - **Azul talavera `#1E4FA3`** is used for a 72px talavera tile drawn as a light-blue line pattern (`--talavera-tile`, about 24% opacity) layered over marino on the demo field and the footer, and for the band of tiles on the pot.
 - **Barro `#C65D35`** (lid `#B24E2B`, highlight `#E08A62`, dots `#9E4423`) is the clay pot of the loading screen, with a crema band of talavera diamonds.
 - **Papel picado** (`partials/papel-picado.ejs`): 14 cut-paper flags hang from a curved string across the top of the green recetario field and the closing field. They cycle rosa, cempasúchil, crema, talavera and menta, are cut with a diamond, dots and a dash, and sway ±5deg in a staggered 3.2s loop that stops when motion is off.
+
+## GSAP Plugins Layer (added 2026-11-29)
+
+- **Flip:** demo recipe rows animate from old to new positions on every ingredient toggle (power3.inOut, 0.65s). Newly visible rows pop in with back.out.
+- **Velocity skew:** feature cards on the pinned horizontal track skew up to ±9deg in proportion to scroll velocity, then ease back to 0 over 0.9s.
+- **Cocina interactiva (replaces the throwable dish pills):** a dark-albahaca panel inside the recetario field holds the shared clay pot (`partials/olla-svg.ejs`) and a tray of 19 crema ingredient pills.
+  - **Adding ingredients:** with a mouse, pills drag (Draggable, dashed crema ring on the pot when hovering) or tap; touch screens tap only, and the tray becomes a horizontal snap scroller under 921px. Each pill flies along an arc into the pot with a splash and squash, the lid lifts, bubbles loop, and a removable emoji chip appears under the pot.
+  - **Live status:** a line reports the recipe that is ready, or the closest recipe and what is missing, mirroring the app's match logic.
+  - **"¡Cocinar!" (crema pill, pulsing when ready):** the lid shuts, the pot rattles, steam draws, then the explosion: lid flies, confetti, the dish emoji rises, and a rosa name pill appears below the pot. The emoji flies to its dish pill, which gains an amber ring and a green ✓ check. The tray refills with a staggered pop.
+  - **Progress:** "n de 14 cocinados" with Reiniciar, persisted in localStorage.
+- **DrawSVG + MotionPath (Cómo funciona):** the straight progress line is replaced by an S-curved path through each step dot. A dotted line-colored base sits under a 5px albahaca stroke, which draws on a scrub from "top 60%" to "bottom 60%". A 🌶️ rides the path while spinning. The path is rebuilt on every ScrollTrigger refresh.
+- **Performance:** all scroll-linked UI runs through ScrollTrigger, with a single progress trigger and a reveal batch, and hero mouse parallax runs through gsap.quickTo on transforms. Neither measures layout on scroll.

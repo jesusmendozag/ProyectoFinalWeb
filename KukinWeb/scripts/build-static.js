@@ -85,7 +85,8 @@ async function main() {
   // Archivos públicos (css, js, img) y librerías de animación
   copiarCarpeta(path.join(raiz, 'src', 'public'), salida);
   copiarArchivos(path.join(raiz, 'node_modules', 'gsap', 'dist'), path.join(salida, 'vendor', 'gsap'),
-    ['gsap.min.js', 'ScrollTrigger.min.js', 'SplitText.min.js']);
+    ['gsap.min.js', 'ScrollTrigger.min.js', 'SplitText.min.js', 'Flip.min.js', 'Draggable.min.js',
+      'InertiaPlugin.min.js', 'DrawSVGPlugin.min.js', 'MotionPathPlugin.min.js']);
   copiarArchivos(path.join(raiz, 'node_modules', 'lenis', 'dist'), path.join(salida, 'vendor', 'lenis'), ['lenis.min.js']);
 
   // Evita que GitHub Pages procese el sitio con Jekyll

@@ -13,6 +13,13 @@
   var motion = function () { return root.classList.contains('motion'); };
   var lenis = null;
 
+  // Registra solo los plugins que esta página cargó (el pie de página decide cuáles)
+  if (hasGsap) {
+    ['ScrollTrigger', 'SplitText', 'Flip', 'Draggable', 'InertiaPlugin', 'DrawSVGPlugin', 'MotionPathPlugin'].forEach(function (n) {
+      if (typeof window[n] !== 'undefined') window.gsap.registerPlugin(window[n]);
+    });
+  }
+
   function listo() { root.classList.add('listo'); }
 
   /* ── Menú móvil ─────────────────────────────────── */
@@ -55,7 +62,11 @@
   });
 
   function revelarTodo() { $$('[data-reveal]').forEach(function (el) { el.classList.add('in'); }); }
-  if ('IntersectionObserver' in window && motion()) {
+  // Con GSAP, las apariciones las maneja ScrollTrigger.batch (más abajo); esto es el respaldo sin GSAP
+  var conScrollTrigger = hasGsap && motion();
+  if (conScrollTrigger) {
+    /* ScrollTrigger.batch se crea en conGsap() */
+  } else if ('IntersectionObserver' in window && motion()) {
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
     }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
@@ -131,7 +142,9 @@
   bar.className = 'progress';
   if (navbar) navbar.appendChild(bar);
 
+  // Respaldo sin GSAP. Con GSAP, todo esto lo hace ScrollTrigger y no se mide nada en cada scroll.
   function onScroll() {
+    if (conScrollTrigger) return;
     var y = window.scrollY, vh = window.innerHeight;
     var max = document.documentElement.scrollHeight - vh;
     root.style.setProperty('--p', max > 0 ? (y / max).toFixed(4) : 0);
@@ -251,8 +264,10 @@
     var pintar = function (animar) {
       var tengo = chips.filter(function (c) { return c.getAttribute('aria-pressed') === 'true'; }).map(function (c) { return c.getAttribute('data-ing'); });
       $('.js-count', demo).textContent = tengo.length;
+      var usarFlip = animar && motion() && typeof window.Flip !== 'undefined';
+      var estado = usarFlip ? window.Flip.getState(recs.map(function (r) { return r.li; })) : null;
       var primero = {};
-      if (animar && motion()) recs.forEach(function (r) { if (!r.li.hidden) primero[r.k] = r.li.getBoundingClientRect().top; });
+      if (animar && motion() && !usarFlip) recs.forEach(function (r) { if (!r.li.hidden) primero[r.k] = r.li.getBoundingClientRect().top; });
 
       recs.forEach(function (r) {
         var antes = r.pct;
@@ -269,7 +284,13 @@
       orden.forEach(function (r, i) { lista.appendChild(r.li); r.li.hidden = i >= VISIBLES; });
       $('.js-full', demo).textContent = recs.filter(function (r) { return r.faltan.length === 0; }).length;
 
-      if (animar && motion() && lista.animate) {
+      if (usarFlip) {
+        // Flip: cada receta se desliza de su lugar anterior al nuevo; las que entran aparecen con un pop
+        window.Flip.from(estado, {
+          duration: 0.65, ease: 'power3.inOut', nested: true,
+          onEnter: function (els) { return gsap.fromTo(els, { opacity: 0, scale: 0.92, y: 18 }, { opacity: 1, scale: 1, y: 0, duration: 0.5, ease: 'back.out(1.6)', delay: 0.15 }); }
+        });
+      } else if (animar && motion() && lista.animate) {
         orden.forEach(function (r) {
           if (r.li.hidden) return;
           var ahora = r.li.getBoundingClientRect().top;
@@ -337,20 +358,41 @@
   /* ── Formulario de contacto ─────────────────────── */
   var form = $('.contact-form');
   if (form) {
+    // Mismas reglas y mensajes que el servidor (src/models/mensajeModel.js)
+    var problema = function (campo) {
+      var v = campo.value.trim();
+      var min = parseInt(campo.getAttribute('minlength'), 10) || 0;
+      if (campo.name === 'nombre' && !v) return 'Escribe tu nombre.';
+      if (campo.name === 'correo') {
+        if (!v) return 'Escribe tu correo electrónico.';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Escribe un correo válido, por ejemplo: nombre@correo.com';
+      }
+      if (campo.name === 'tema' && !v) return 'Elige de qué se trata tu mensaje.';
+      if (campo.name === 'mensaje' && v.length < min) return 'Cuéntanos un poco más (mínimo ' + min + ' caracteres).';
+      return '';
+    };
     var validar = function (campo) {
       var f = campo.closest('.field');
-      var ok = campo.value.trim() !== '' && (campo.type !== 'email' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(campo.value.trim()));
+      var msg = problema(campo);
+      var ok = msg === '';
       f.classList.toggle('invalid', !ok);
       campo.setAttribute('aria-invalid', ok ? 'false' : 'true');
       var err = f.querySelector('.field-err');
-      if (err) { if (ok) campo.removeAttribute('aria-describedby'); else campo.setAttribute('aria-describedby', err.id); }
+      if (err) {
+        if (!ok) err.textContent = msg;
+        if (ok) campo.removeAttribute('aria-describedby'); else campo.setAttribute('aria-describedby', err.id);
+      }
       return ok;
     };
-    var campos = $$('input, textarea', form);
+    var campos = $$('input, select, textarea', form);
     campos.forEach(function (c) {
       c.addEventListener('blur', function () { if (c.value !== '') validar(c); });
+      c.addEventListener('change', function () { if (c.tagName === 'SELECT') validar(c); });
       c.addEventListener('input', function () { if (c.closest('.field').classList.contains('invalid')) validar(c); });
     });
+    // Contador de caracteres del mensaje
+    var areaMensaje = $('#mensaje', form), cuenta = $('.js-cuenta', form);
+    if (areaMensaje && cuenta) areaMensaje.addEventListener('input', function () { cuenta.textContent = areaMensaje.value.length; });
     form.addEventListener('submit', function (e) {
       var malos = campos.filter(function (c) { return !validar(c); });
       if (malos.length) { e.preventDefault(); malos[0].focus(); return; }
@@ -379,28 +421,37 @@
   }
   magnetos();
 
-  /* ── Teléfono del hero: inclinación y stickers con profundidad ── */
+  /* ── Teléfono del hero: inclinación y stickers con profundidad (quickTo: solo transformaciones) ── */
   var visual = $('.hero-visual');
   var phoneHero = $('.phone-hero');
-  if (visual && phoneHero && finePointer) {
+  if (visual && phoneHero && finePointer && hasGsap) {
+    var g = window.gsap;
+    g.set(phoneHero, { transformPerspective: 1000 });
+    var giroY = g.quickTo(phoneHero, 'rotationY', { duration: 0.6, ease: 'power3' });
+    var giroX = g.quickTo(phoneHero, 'rotationX', { duration: 0.6, ease: 'power3' });
+    var stickersMouse = $$('.st', visual).map(function (s) {
+      return {
+        d: parseFloat(s.getAttribute('data-depth')) || 1,
+        x: g.quickTo(s, 'xPercent', { duration: 0.8, ease: 'power3' }),
+        y: g.quickTo(s, 'yPercent', { duration: 0.8, ease: 'power3' })
+      };
+    });
+    var cajaVisual = null;
+    visual.addEventListener('pointerenter', function () { cajaVisual = visual.getBoundingClientRect(); });
     visual.addEventListener('pointermove', function (e) {
       if (!motion()) return;
-      var r = visual.getBoundingClientRect();
+      var r = cajaVisual || (cajaVisual = visual.getBoundingClientRect());
       var px = (e.clientX - r.left) / r.width - 0.5;
       var py = (e.clientY - r.top) / r.height - 0.5;
-      phoneHero.style.transform = 'perspective(1000px) rotateY(' + (px * 12).toFixed(2) + 'deg) rotateX(' + (-py * 10).toFixed(2) + 'deg)';
-      $$('.st', visual).forEach(function (s) {
-        var d = parseFloat(s.getAttribute('data-depth')) || 1;
-        s.style.setProperty('--mx', (px * 26 * d).toFixed(1) + 'px');
-        s.style.setProperty('--my', (py * 26 * d).toFixed(1) + 'px');
-        s.style.marginLeft = 'var(--mx)'; s.style.marginTop = 'var(--my)';
-      });
+      giroY(px * 12); giroX(-py * 10);
+      stickersMouse.forEach(function (s) { s.x(px * 30 * s.d); s.y(py * 30 * s.d); });
     });
     visual.addEventListener('pointerleave', function () {
-      phoneHero.style.transform = '';
-      $$('.st', visual).forEach(function (s) { s.style.marginLeft = ''; s.style.marginTop = ''; });
+      cajaVisual = null;
+      giroY(0); giroX(0);
+      stickersMouse.forEach(function (s) { s.x(0); s.y(0); });
     });
-    phoneHero.style.transition = 'transform .5s cubic-bezier(.16,1,.3,1)';
+    window.addEventListener('scroll', function () { cajaVisual = null; }, { passive: true });
   }
 
   /* ── Bandas: avanzan solas y se aceleran con el scroll ── */
@@ -461,6 +512,265 @@
       // Recargamos para que todo quede en su estado final (o se monte de nuevo) sin piezas a medias
       location.reload();
     });
+  }
+
+  /* ═══════════ Cocina interactiva del recetario ═══════════ */
+  function iniciarJuego(juego, platosEls) {
+    var gsap = window.gsap;
+    var RECETAS = [];
+    try { RECETAS = JSON.parse(juego.getAttribute('data-recetas')) || []; } catch (e) { return; }
+    juego.hidden = false;
+
+    var caja = $('.juego-box', juego);
+    var tapa = $('.ld-tapa', caja), cuerpo = $('.ld-cuerpo', caja);
+    var vapor = $$('.ld-vapor path', caja), burbujas = $$('.ld-burbujas circle', caja);
+    var gotas = $$('.olla-splash i', caja), confeti = $$('.olla-boom i', caja);
+    var dentro = $('.juego-dentro', juego), estado = $('.juego-estado', juego), cartel = $('.juego-platillo', juego);
+    var bCocinar = $('.js-cocinar', juego), bVaciar = $('.js-vaciar', juego);
+    var tokens = $$('.ing-token', juego);
+    var progreso = $('.juego-progreso'), nCocinados = $('.js-cocinados'), bReiniciar = $('.js-reiniciar');
+    if (progreso) progreso.hidden = false;
+
+    var enOlla = [], ocupado = false, tapaArriba = false, receta = null, ultimoArrastre = 0;
+    var cocinados = [];
+    try { cocinados = JSON.parse(localStorage.getItem('kukin-cocinados') || '[]'); } catch (e) { cocinados = []; }
+    var tokenDe = function (id) { return juego.querySelector('.ing-token[data-ing="' + id + '"]'); };
+    var nombreDe = function (id) { var t = tokenDe(id); return t ? t.getAttribute('data-nombre') : id; };
+    var platoDe = function (nombre) { return platosEls.filter(function (p) { return p.getAttribute('data-plato') === nombre; })[0]; };
+
+    gsap.set(tapa, { transformOrigin: '30% 100%' });
+    gsap.set(cuerpo, { transformOrigin: '50% 100%' });
+    gsap.set(vapor, { strokeDasharray: 60, strokeDashoffset: 60, opacity: 0 });
+    gsap.set(burbujas, { opacity: 0, transformOrigin: '50% 50%' });
+
+    // Burbujas mientras haya algo en la olla
+    var burbujeo = gsap.timeline({ paused: true, repeat: -1 });
+    burbujas.forEach(function (b, i) {
+      burbujeo.fromTo(b, { y: 0, scale: 0.4, opacity: 0 }, { y: -46, scale: 1, opacity: 1, duration: 0.6, ease: 'power1.out' }, i * 0.35)
+        .to(b, { opacity: 0, duration: 0.3 }, i * 0.35 + 0.6);
+    });
+
+    // Recetario: marca los platillos ya cocinados
+    var pintarProgreso = function () {
+      platosEls.forEach(function (p) { p.classList.toggle('cocinado', cocinados.indexOf(p.getAttribute('data-plato')) > -1); });
+      if (nCocinados) nCocinados.textContent = cocinados.length;
+      if (bReiniciar) bReiniciar.hidden = cocinados.length === 0;
+    };
+    pintarProgreso();
+
+    // Qué se puede cocinar con lo que hay en la olla (misma idea que la app: porcentaje de ingredientes)
+    var evaluar = function () {
+      receta = null;
+      bVaciar.disabled = enOlla.length === 0 || ocupado;
+      if (!enOlla.length) {
+        estado.innerHTML = cocinados.length >= RECETAS.length
+          ? '¡Completaste el recetario! 🎉 Puedes seguir cocinando lo que quieras.'
+          : 'Arrastra ingredientes a la olla o tócalos.';
+        bCocinar.disabled = true;
+        return;
+      }
+      var completas = RECETAS.filter(function (r) { return r.ings.every(function (i) { return enOlla.indexOf(i) > -1; }); })
+        .sort(function (a, b) { return b.ings.length - a.ings.length; });
+      if (completas.length) {
+        receta = completas[0];
+        estado.innerHTML = '¡Ya sale <b>' + receta.nombre + '</b> ' + receta.emoji + '! Dale a cocinar.';
+      } else {
+        var mejor = null, mejorPct = 0;
+        RECETAS.forEach(function (r) {
+          var tengo = r.ings.filter(function (i) { return enOlla.indexOf(i) > -1; }).length;
+          var pct = tengo / r.ings.length;
+          if (tengo > 0 && pct > mejorPct) { mejor = r; mejorPct = pct; }
+        });
+        if (mejor) {
+          var faltan = mejor.ings.filter(function (i) { return enOlla.indexOf(i) === -1; }).map(function (i) { return nombreDe(i).toLowerCase(); });
+          estado.innerHTML = 'Para <b>' + mejor.nombre + '</b> te falta: ' + faltan.join(', ') + '.';
+        } else {
+          estado.innerHTML = 'Con esto todavía no sale nada. Prueba con otros ingredientes.';
+        }
+      }
+      bCocinar.disabled = !receta || ocupado;
+    };
+
+    var abrirTapa = function () {
+      if (tapaArriba) return;
+      tapaArriba = true;
+      gsap.to(tapa, { y: -50, x: -24, rotate: -22, duration: 0.45, ease: 'back.out(1.7)', overwrite: true });
+      burbujeo.play();
+    };
+    var cerrarTapa = function () {
+      if (!tapaArriba) return;
+      tapaArriba = false;
+      gsap.to(tapa, { y: 0, x: 0, rotate: 0, duration: 0.45, ease: 'bounce.out', overwrite: true });
+      burbujeo.pause(); gsap.to(burbujas, { opacity: 0, duration: 0.2 });
+    };
+    var salpicar = function () {
+      gsap.fromTo(cuerpo, { scaleY: 1, scaleX: 1 }, { scaleY: 0.92, scaleX: 1.05, duration: 0.09, yoyo: true, repeat: 1 });
+      gsap.fromTo(gotas, { x: 0, y: 0, scale: 1, opacity: 1 }, {
+        x: function (k) { return (k - 2.5) * 22; }, y: function (k) { return -36 - (k % 3) * 14; },
+        scale: 0.3, opacity: 0, duration: 0.4, ease: 'power2.out'
+      });
+    };
+    var bocaEnPantalla = function () {
+      var r = caja.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height * 0.42 };
+    };
+
+    // Un ingrediente vuela de donde está hasta la olla
+    var meter = function (token) {
+      if (ocupado || token.classList.contains('en-olla')) return;
+      var id = token.getAttribute('data-ing');
+      var r0 = token.getBoundingClientRect(), boca = bocaEnPantalla();
+      var vuela = document.createElement('span');
+      vuela.className = 'ing-vuela';
+      vuela.setAttribute('aria-hidden', 'true');
+      vuela.textContent = token.getAttribute('data-emoji');
+      document.body.appendChild(vuela);
+      token.classList.add('en-olla');
+      gsap.set(token, { x: 0, y: 0 });
+      enOlla.push(id);
+      abrirTapa();
+      gsap.set(vuela, { x: r0.left + 20, y: r0.top + r0.height / 2 });
+      var tl = gsap.timeline({ onComplete: function () {
+        vuela.remove();
+        salpicar();
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'dentro-chip';
+        chip.setAttribute('data-ing', id);
+        chip.setAttribute('aria-label', 'Sacar ' + nombreDe(id) + ' de la olla');
+        chip.textContent = token.getAttribute('data-emoji');
+        chip.addEventListener('click', function () { sacar(id); });
+        dentro.appendChild(chip);
+        gsap.from(chip, { scale: 0, duration: 0.4, ease: 'back.out(2.5)' });
+        evaluar();
+      } });
+      tl.to(vuela, { x: boca.x, duration: 0.55, ease: 'power1.inOut' }, 0)
+        .to(vuela, { y: boca.y - 90, duration: 0.3, ease: 'power2.out' }, 0)
+        .to(vuela, { y: boca.y, duration: 0.25, ease: 'power2.in' }, 0.3)
+        .to(vuela, { rotate: gsap.utils.random(-200, 200), duration: 0.55 }, 0)
+        .to(vuela, { scale: 0.3, opacity: 0, duration: 0.12 }, 0.47);
+    };
+
+    var sacar = function (id) {
+      if (ocupado) return;
+      enOlla = enOlla.filter(function (i) { return i !== id; });
+      var chip = dentro.querySelector('.dentro-chip[data-ing="' + id + '"]');
+      if (chip) gsap.to(chip, { scale: 0, duration: 0.2, onComplete: function () { chip.remove(); } });
+      var t = tokenDe(id);
+      if (t) { t.classList.remove('en-olla'); gsap.from(t, { scale: 0.4, duration: 0.45, ease: 'back.out(2.4)' }); }
+      if (!enOlla.length) cerrarTapa();
+      evaluar();
+    };
+
+    var vaciar = function () {
+      enOlla.slice().forEach(sacar);
+    };
+
+    // Rellena la charola con todos los ingredientes
+    var recargar = function () {
+      enOlla = [];
+      $$('.dentro-chip', dentro).forEach(function (c) { c.remove(); });
+      var vuelven = tokens.filter(function (t) { return t.classList.contains('en-olla'); });
+      vuelven.forEach(function (t) { t.classList.remove('en-olla'); gsap.set(t, { x: 0, y: 0 }); });
+      gsap.from(vuelven, { scale: 0, rotate: -30, duration: 0.5, ease: 'back.out(2.2)', stagger: 0.05 });
+    };
+
+    // ¡A cocinar! Se tapa, tiembla, explota y el platillo vuela al recetario
+    var cocinar = function () {
+      if (!receta || ocupado) return;
+      ocupado = true;
+      var hecho = receta;
+      bCocinar.disabled = true; bVaciar.disabled = true;
+      estado.innerHTML = 'Cocinando <b>' + hecho.nombre + '</b>…';
+      tapaArriba = true; cerrarTapa();
+
+      var grande = document.createElement('span');
+      grande.className = 'juego-plato-grande';
+      grande.setAttribute('aria-hidden', 'true');
+      grande.textContent = hecho.emoji;
+      caja.parentNode.appendChild(grande);
+      gsap.set(grande, { opacity: 0, scale: 0.3, y: 40 });
+      cartel.textContent = '¡' + hecho.nombre + '!';
+
+      var tl = gsap.timeline({ onComplete: terminar });
+      tl.to(caja, { rotate: 3, duration: 0.06, yoyo: true, repeat: 9, ease: 'sine.inOut' }, 0.4)
+        .to(tapa, { y: -6, duration: 0.06, yoyo: true, repeat: 9 }, 0.4)
+        .fromTo(vapor, { strokeDashoffset: 60, opacity: 0 }, { strokeDashoffset: 0, opacity: 0.9, duration: 0.6, stagger: 0.1 }, 0.5)
+        // explosión
+        .to(caja, { scale: 1.15, duration: 0.12, ease: 'power2.out' }, 1.15)
+        .to(tapa, { y: -260, x: 50, rotate: 240, opacity: 0, duration: 0.8, ease: 'power2.out' }, 1.2)
+        .to(vapor, { opacity: 0, duration: 0.3 }, 1.2)
+        .fromTo(confeti, { x: 0, y: 0, opacity: 1, scale: 1, rotate: 0 }, {
+          x: function (k) { return Math.cos(k / confeti.length * Math.PI * 2) * gsap.utils.random(120, 220); },
+          y: function (k) { return Math.sin(k / confeti.length * Math.PI * 2) * gsap.utils.random(90, 170) - 40; },
+          rotate: function () { return gsap.utils.random(-360, 360); }, opacity: 0, scale: 0.4, duration: 1.1, ease: 'expo.out'
+        }, 1.2)
+        .to(caja, { scale: 1, duration: 0.5, ease: 'elastic.out(1, .4)' }, 1.27)
+        .to(grande, { opacity: 1, scale: 1.15, y: window.innerWidth < 921 ? -30 : -90, duration: 0.6, ease: 'back.out(2)' }, 1.25)
+        .fromTo(cartel, { opacity: 0, scale: 0.4, y: 20 }, { opacity: 1, scale: 1, y: 0, duration: 0.5, ease: 'back.out(2.4)' }, 1.35)
+        .add(function () { recargar(); }, 1.6)
+        // la tapa regresa desde arriba
+        .fromTo(tapa, { y: -120, x: 0, rotate: 0, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: 'bounce.out', immediateRender: false }, 2.2);
+
+      // el platillo vuela hasta su lugar en el recetario
+      var destino = platoDe(hecho.nombre);
+      tl.add(function () {
+        if (!destino) return;
+        var a = grande.getBoundingClientRect(), b = destino.getBoundingClientRect();
+        gsap.to(grande, {
+          x: '+=' + ((b.left + 34) - (a.left + a.width / 2)), y: '+=' + ((b.top + b.height / 2) - (a.top + a.height / 2)),
+          scale: 0.35, duration: 0.85, ease: 'power2.inOut',
+          onComplete: function () {
+            grande.remove();
+            if (cocinados.indexOf(hecho.nombre) === -1) cocinados.push(hecho.nombre);
+            try { localStorage.setItem('kukin-cocinados', JSON.stringify(cocinados)); } catch (e) {}
+            pintarProgreso();
+            gsap.fromTo(destino, { scale: 1.18 }, { scale: 1, duration: 0.6, ease: 'elastic.out(1, .45)' });
+          }
+        });
+      }, 2.1)
+        .to(cartel, { opacity: 0, y: -20, duration: 0.4 }, 2.7)
+        .to({}, { duration: 0.4 }, 2.9);
+
+      function terminar() {
+        if (grande.parentNode) grande.remove();
+        gsap.set(vapor, { strokeDashoffset: 60, opacity: 0 });
+        ocupado = false;
+        evaluar();
+        if (cocinados.length >= RECETAS.length) estado.innerHTML = '¡Completaste el recetario! 🎉 Puedes seguir cocinando lo que quieras.';
+        else estado.innerHTML = '¡Listo, <b>' + hecho.nombre + '</b>! Ya está en tu recetario. ¿Qué cocinamos ahora?';
+      }
+    };
+
+    // Eventos: tocar un ingrediente, arrastrarlo, tocar la olla, botones
+    tokens.forEach(function (t) {
+      t.addEventListener('click', function () { if (Date.now() - ultimoArrastre < 350) return; meter(t); });
+    });
+    // Arrastrar solo con mouse; en pantallas táctiles se toca (así la charola se puede deslizar)
+    if (finePointer && typeof window.Draggable !== 'undefined') {
+      window.Draggable.create(tokens, {
+        type: 'x,y', dragClickables: true, minimumMovement: 6, zIndexBoost: true,
+        onPress: function () { if (ocupado) this.endDrag(); },
+        onDrag: function () { caja.classList.toggle('recibe', this.hitTest(caja, '20%')); },
+        onDragEnd: function () {
+          ultimoArrastre = Date.now();
+          var cae = this.hitTest(caja, '20%');
+          caja.classList.remove('recibe');
+          if (cae && !ocupado) meter(this.target);
+          else gsap.to(this.target, { x: 0, y: 0, duration: 0.5, ease: 'back.out(1.6)' });
+        }
+      });
+    }
+    caja.addEventListener('click', cocinar);
+    caja.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cocinar(); } });
+    bCocinar.addEventListener('click', cocinar);
+    bVaciar.addEventListener('click', vaciar);
+    if (bReiniciar) bReiniciar.addEventListener('click', function () {
+      cocinados = [];
+      try { localStorage.removeItem('kukin-cocinados'); } catch (e) {}
+      pintarProgreso(); evaluar();
+    });
+    evaluar();
   }
 
   /* ═══════════ GSAP: secuencia inicial, textos y scroll ═══════════ */
@@ -528,12 +838,50 @@
         .from('.fc-wa', { x: 40, opacity: 0, scale: 0.9, duration: 1 }, 1.3);
 
       // Al bajar, el teléfono se aleja y los stickers flotan a distintas velocidades
-      gsap.to('.hero-phone-wrap', { yPercent: 12, scale: 0.94, ease: 'none', scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true } });
+      // Usa "y" en píxeles (no yPercent) para no chocar con la entrada, que anima yPercent y rotate
+      gsap.fromTo('.hero-phone-wrap', { y: 0, scale: 1 }, { y: 90, scale: 0.94, ease: 'none', immediateRender: false, scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true } });
       $$('.hero .st').forEach(function (s) {
         var d = parseFloat(s.getAttribute('data-depth')) || 1;
         gsap.to(s, { y: -140 * d, ease: 'none', scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true } });
       });
       gsap.to('.hero-copy', { yPercent: -10, opacity: 0.2, ease: 'none', scrollTrigger: { trigger: hero, start: 'center top', end: 'bottom top', scrub: true } });
+    }
+
+    // ── Scroll con ScrollTrigger (en orden de arriba hacia abajo de la página) ──
+    // Barra de progreso y sombra del menú: un solo trigger para toda la página
+    ST.create({
+      start: 0, end: 'max',
+      onUpdate: function (self) {
+        root.style.setProperty('--p', self.progress.toFixed(4));
+        if (navbar) navbar.classList.toggle('scrolled', self.scroll() > 10);
+      }
+    });
+
+    // Frases del problema: las palabras se encienden con el scroll
+    frases.forEach(function (f) {
+      var ultimo = -1;
+      ST.create({
+        trigger: f.el, start: 'top 82%', end: 'bottom 52%',
+        onUpdate: function (self) {
+          var n = Math.round(self.progress * f.ws.length);
+          if (n === ultimo) return;
+          ultimo = n;
+          f.ws.forEach(function (w, k) { w.classList.toggle('on', k < n); });
+        }
+      });
+    });
+
+    // Celular de la historia: el paso activo sale del progreso del scroll
+    if (story && story.steps.length) {
+      var escena = track.querySelector('.story-stage');
+      ST.create({
+        trigger: track, start: 'top top',
+        end: function () { return '+=' + Math.max(1, track.offsetHeight - escena.offsetHeight); },
+        onUpdate: function (self) {
+          activarPaso(Math.max(0, Math.min(story.steps.length - 1, Math.floor(self.progress * story.steps.length))));
+        }
+      });
+      activarPaso(0);
     }
 
     // Respuestas de los dolores: aparecen con rebote
@@ -555,9 +903,24 @@
         var trk = $('.hfeat-track', hfeat);
         hfeat.classList.add('is-pinned');
         var dist = function () { return Math.max(0, trk.scrollWidth - window.innerWidth); };
+        // Las tarjetas se inclinan según la velocidad del scroll y regresan solas al frenar
+        var cartas = $$('.hcard', trk);
+        var inclinar = gsap.quickSetter(cartas, 'skewX', 'deg');
+        var limite = gsap.utils.clamp(-9, 9);
+        var proxy = { skew: 0 };
         var tw = gsap.to(trk, {
           x: function () { return -dist(); }, ease: 'none',
-          scrollTrigger: { trigger: hfeat.querySelector('.hfeat-pin'), start: 'top top', end: function () { return '+=' + dist(); }, pin: true, scrub: 0.6, invalidateOnRefresh: true, anticipatePin: 1 }
+          scrollTrigger: {
+            trigger: hfeat.querySelector('.hfeat-pin'), start: 'top top', end: function () { return '+=' + dist(); },
+            pin: true, scrub: 0.6, invalidateOnRefresh: true, anticipatePin: 1,
+            onUpdate: function (self) {
+              var skew = limite(self.getVelocity() / -260);
+              if (Math.abs(skew) > Math.abs(proxy.skew)) {
+                proxy.skew = skew;
+                gsap.to(proxy, { skew: 0, duration: 0.9, ease: 'power3', overwrite: true, onUpdate: function () { inclinar(proxy.skew); } });
+              }
+            }
+          }
         });
         $$('.hcard', trk).forEach(function (c) {
           gsap.from(c.querySelector('.hcard-em'), { rotate: -30, scale: 0.5, ease: 'back.out(2)', scrollTrigger: { trigger: c, containerAnimation: tw, start: 'left 95%', end: 'left 60%', scrub: true } });
@@ -581,6 +944,10 @@
     if (platos.length) {
       gsap.from(platos, { y: -70, rotate: function () { return gsap.utils.random(-12, 12); }, opacity: 0, duration: 0.9, ease: 'back.out(1.8)', stagger: { each: 0.04, from: 'random' }, scrollTrigger: { trigger: '.platos', start: 'top 85%', once: true } });
     }
+
+    // ── Cocina interactiva: meter ingredientes a la olla y cocinar platillos del recetario ──
+    var juego = $('.juego');
+    if (juego) iniciarJuego(juego, platos);
 
     // Visuales de funciones: parallax suave dentro del recuadro
     $$('.feat-visual').forEach(function (v) {
@@ -719,14 +1086,20 @@
       };
 
       // Entradas: rueda del mouse, dedo, teclado o toque en la olla
-      var objetivo = 0;
+      var objetivo = 0, terminando = false;
+      // Momento en que cae el sexto ingrediente: desde ahí la olla se tapa y explota sola
+      var umbralUltimo = (INICIO + (sts.length - 1) * PASO + 0.6) / cocina.duration();
       var empujar = function (d) {
-        if (!cocinando || explotando || salio) return;
+        if (!cocinando || explotando || salio || terminando) return;
         objetivo = Math.max(0, Math.min(1, objetivo + d));
-        gsap.to(cocina, {
-          progress: objetivo, duration: 0.55, ease: 'power2.out', overwrite: true,
-          onComplete: function () { if (objetivo >= 1) explotar(); }
-        });
+        if (objetivo >= umbralUltimo) {
+          terminando = true;
+          var tl1 = gsap.timeline({ onComplete: explotar });
+          tl1.to(cocina, { progress: umbralUltimo, duration: 0.4, ease: 'power2.out', overwrite: true })
+            .to(cocina, { progress: 1, duration: (1 - umbralUltimo) * cocina.duration(), ease: 'none' });
+          return;
+        }
+        gsap.to(cocina, { progress: objetivo, duration: 0.55, ease: 'power2.out', overwrite: true });
       };
       var unPaso = PASO / cocina.duration();
       var onWheel = function (e) { e.preventDefault(); empujar(e.deltaY / 1100); };
@@ -776,6 +1149,58 @@
       Promise.all([minimo, cargaPagina, fuentes]).then(function () { avanzar(1, 0.5, aCocinar); });
       setTimeout(function () { avanzar(1, 0.3, aCocinar); }, 6000);
     }
+
+    // ── Cómo funciona: camino curvo que se dibuja con el scroll y un chile que lo recorre ──
+    if (timeline) {
+      var pasosTl = $$('li', timeline);
+      pasosTl.forEach(function (li) {
+        ST.create({ trigger: li, start: 'top 60%', onEnter: function () { li.classList.add('lit'); }, onLeaveBack: function () { li.classList.remove('lit'); } });
+      });
+      if (typeof window.DrawSVGPlugin !== 'undefined' && typeof window.MotionPathPlugin !== 'undefined') {
+        var NS = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('class', 'camino');
+        svg.setAttribute('aria-hidden', 'true');
+        var base = document.createElementNS(NS, 'path'); base.setAttribute('class', 'camino-base');
+        var trazo = document.createElementNS(NS, 'path'); trazo.setAttribute('class', 'camino-trazo');
+        svg.appendChild(base); svg.appendChild(trazo);
+        var viajero = document.createElement('span');
+        viajero.className = 'camino-chile'; viajero.setAttribute('aria-hidden', 'true'); viajero.textContent = '🌶️';
+        timeline.prepend(svg); timeline.appendChild(viajero);
+        timeline.classList.add('con-camino');
+
+        // Curva en "S" que pasa por el centro de cada bolita de paso
+        var trazarCamino = function () {
+          var dot = timeline.querySelector('.tl-dot');
+          var cx = dot.offsetLeft + dot.offsetWidth / 2;
+          var amp = window.innerWidth < 600 ? 16 : 34;
+          var puntos = pasosTl.map(function (li) { var d = li.querySelector('.tl-dot'); return li.offsetTop + d.offsetTop + d.offsetHeight / 2; });
+          var dd = 'M' + cx + ' ' + puntos[0];
+          for (var k = 1; k < puntos.length; k++) {
+            var y0 = puntos[k - 1], y1 = puntos[k], dy = y1 - y0, lado = k % 2 ? 1 : -1;
+            dd += ' C' + (cx + amp * lado) + ' ' + (y0 + dy * 0.35) + ' ' + (cx - amp * lado) + ' ' + (y0 + dy * 0.65) + ' ' + cx + ' ' + y1;
+          }
+          svg.setAttribute('width', timeline.offsetWidth);
+          svg.setAttribute('height', timeline.offsetHeight);
+          base.setAttribute('d', dd); trazo.setAttribute('d', dd);
+        };
+        trazarCamino();
+        ST.addEventListener('refreshInit', trazarCamino);
+
+        var recorrido = gsap.timeline({
+          defaults: { ease: 'none' },
+          scrollTrigger: { trigger: timeline, start: 'top 60%', end: 'bottom 60%', scrub: 0.8, invalidateOnRefresh: true }
+        });
+        recorrido.fromTo(trazo, { drawSVG: '0%' }, { drawSVG: '100%' }, 0)
+          .to(viajero, { motionPath: { path: trazo, align: trazo, alignOrigin: [0.5, 0.5], autoRotate: false }, rotate: 360 * 2 }, 0);
+      }
+    }
+
+    // Apariciones al hacer scroll: un batch de ScrollTrigger en lugar de medir en cada scroll
+    ST.batch('[data-reveal]', {
+      start: 'top 92%', once: true,
+      onEnter: function (els) { els.forEach(function (el) { el.classList.add('in'); }); }
+    });
 
     // Recalcular cuando cargan fuentes
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { ST.refresh(); });

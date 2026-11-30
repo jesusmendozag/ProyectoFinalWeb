@@ -23,45 +23,83 @@
       </div>
 
       <div class="form-card">
-        <% if (enviado) { %>
-          <div class="alert alert-ok" role="status">
-            <svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>
-            <span><b>¡Gracias!</b> Recibimos tu mensaje.</span>
-          </div>
-        <% } %>
-        <% if (error) { %>
-          <div class="alert alert-error" role="alert">
-            <span><b>Falta algo.</b> Revisa que tu nombre, un correo válido y tu mensaje estén completos.</span>
-          </div>
-        <% } %>
         <% var demo = typeof estatico !== 'undefined' && estatico; %>
-        <% if (demo) { %>
-          <div class="alert alert-info" role="note">
-            <span><b>Versión de demostración.</b> Esta copia del sitio está publicada en GitHub Pages, sin servidor, así que el formulario no envía mensajes.</span>
+        <% var hayErrores = Object.keys(errores).length > 0; %>
+
+        <% if (recibido) { %>
+          <!-- Mensaje recién guardado: se muestran los datos que llegaron al servidor -->
+          <div class="recibido" role="status">
+            <div class="recibido-h">
+              <svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>
+              <div>
+                <h2>¡Gracias, <%= recibido.nombre %>!</h2>
+                <p>Recibimos tu mensaje. Esto es lo que nos llegó:</p>
+              </div>
+            </div>
+            <dl class="recibido-datos">
+              <div><dt>Tema</dt><dd><%= recibido.temaTexto %></dd></div>
+              <div><dt>Correo</dt><dd><%= recibido.correoOculto %></dd></div>
+              <div class="full"><dt>Mensaje</dt><dd><%= recibido.mensaje %></dd></div>
+            </dl>
+            <div class="recibido-acciones">
+              <a href="/contacto#formulario" class="btn btn-primary">Enviar otro mensaje</a>
+              <a href="/mensajes" class="link-arrow">Ver mensajes recibidos <svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+            </div>
           </div>
+        <% } else { %>
+
+          <% if (demo) { %>
+            <div class="alert alert-info" role="note">
+              <span><b>Versión de demostración.</b> Esta copia del sitio está publicada en GitHub Pages, sin servidor, así que el formulario no envía mensajes.</span>
+            </div>
+          <% } %>
+          <% if (hayErrores) { %>
+            <div class="alert alert-error" role="alert">
+              <span><b>Falta algo.</b> Revisa los campos marcados en rojo.</span>
+            </div>
+          <% } %>
+
+          <form action="/contacto" method="POST" class="contact-form" novalidate>
+            <fieldset <%= demo ? 'disabled' : '' %>>
+              <div class="field<%= errores.nombre ? ' invalid' : '' %>">
+                <label for="nombre">Nombre</label>
+                <input type="text" id="nombre" name="nombre" autocomplete="name" required maxlength="<%= limites.nombreMax %>"
+                  value="<%= valores.nombre %>" <%- errores.nombre ? 'aria-invalid="true" aria-describedby="err-nombre"' : '' %>>
+                <p class="field-err" id="err-nombre"><%= errores.nombre || 'Escribe tu nombre.' %></p>
+              </div>
+
+              <div class="field<%= errores.correo ? ' invalid' : '' %>">
+                <label for="correo">Correo electrónico</label>
+                <input type="email" id="correo" name="correo" autocomplete="email" inputmode="email" required maxlength="<%= limites.correoMax %>"
+                  value="<%= valores.correo %>" <%- errores.correo ? 'aria-invalid="true" aria-describedby="err-correo"' : '' %>>
+                <p class="field-err" id="err-correo"><%= errores.correo || 'Escribe un correo válido, por ejemplo: nombre@correo.com' %></p>
+              </div>
+
+              <div class="field<%= errores.tema ? ' invalid' : '' %>">
+                <label for="tema">¿De qué se trata?</label>
+                <select id="tema" name="tema" required <%- errores.tema ? 'aria-invalid="true" aria-describedby="err-tema"' : '' %>>
+                  <option value="" <%= valores.tema ? '' : 'selected' %> disabled>Elige una opción</option>
+                  <% temas.forEach(function (t) { %>
+                    <option value="<%= t.valor %>" <%= valores.tema === t.valor ? 'selected' : '' %>><%= t.texto %></option>
+                  <% }) %>
+                </select>
+                <p class="field-err" id="err-tema"><%= errores.tema || 'Elige de qué se trata tu mensaje.' %></p>
+              </div>
+
+              <div class="field<%= errores.mensaje ? ' invalid' : '' %>">
+                <label for="mensaje">Mensaje o sugerencia</label>
+                <textarea id="mensaje" name="mensaje" rows="5" required minlength="<%= limites.mensajeMin %>" maxlength="<%= limites.mensajeMax %>"
+                  <%- errores.mensaje ? 'aria-invalid="true" aria-describedby="err-mensaje"' : '' %>><%= valores.mensaje %></textarea>
+                <p class="field-help"><span class="js-cuenta"><%= valores.mensaje.length %></span> / <%= limites.mensajeMax %> caracteres · mínimo <%= limites.mensajeMin %></p>
+                <p class="field-err" id="err-mensaje"><%= errores.mensaje || 'Cuéntanos un poco más (mínimo ' + limites.mensajeMin + ' caracteres).' %></p>
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-lg magnet">
+                Enviar mensaje <svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg>
+              </button>
+            </fieldset>
+          </form>
         <% } %>
-        <form action="/contacto" method="POST" class="contact-form<%= demo ? ' is-demo' : '' %>" novalidate>
-          <fieldset <%= demo ? 'disabled' : '' %>>
-          <div class="field">
-            <label for="nombre">Nombre</label>
-            <input type="text" id="nombre" name="nombre" autocomplete="name" required>
-            <p class="field-err" id="err-nombre">Escribe tu nombre.</p>
-          </div>
-          <div class="field">
-            <label for="correo">Correo electrónico</label>
-            <input type="email" id="correo" name="correo" autocomplete="email" inputmode="email" required>
-            <p class="field-err" id="err-correo">Escribe un correo válido, por ejemplo: nombre@correo.com</p>
-          </div>
-          <div class="field">
-            <label for="mensaje">Mensaje o sugerencia</label>
-            <textarea id="mensaje" name="mensaje" rows="5" required></textarea>
-            <p class="field-err" id="err-mensaje">Cuéntanos algo en tu mensaje.</p>
-          </div>
-          <button type="submit" class="btn btn-primary btn-lg magnet">
-            Enviar mensaje <svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg>
-          </button>
-          </fieldset>
-        </form>
       </div>
     </div>
   </section>
